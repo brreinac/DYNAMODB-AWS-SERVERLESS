@@ -15,6 +15,7 @@ import { DynamoPurchaseRequestRepository } from '../infrastructure/repositories/
 import { InMemoryPurchaseRequestRepository } from '../infrastructure/repositories/in-memory-purchase-request-repository';
 import { InMemoryEvidenceStorage } from '../infrastructure/storage/in-memory-evidence-storage';
 import { S3EvidenceStorage } from '../infrastructure/storage/s3-evidence-storage';
+import { randomBytes } from 'node:crypto';
 
 export interface Dependencies {
   createRequest: CreatePurchaseRequest;
@@ -30,9 +31,11 @@ let singleton: Dependencies | undefined;
 
 export function dependencies(): Dependencies {
   if (singleton) return singleton;
-  const crypto = new NodeCryptoService();
   const pdf = new PdfKitEvidenceGenerator();
   const isAws = process.env.STORAGE_MODE === 'aws';
+  const crypto = new NodeCryptoService(
+    isAws ? required('APPROVAL_CREDENTIAL_HMAC_KEY') : process.env.APPROVAL_CREDENTIAL_HMAC_KEY ?? randomBytes(32).toString('base64url'),
+  );
   const otpTtlSeconds = Number(process.env.OTP_TTL_SECONDS ?? 180);
   const maxAttempts = Number(process.env.OTP_MAX_ATTEMPTS ?? 5);
   const approvalBaseUrl = process.env.APPROVAL_BASE_URL ?? 'http://localhost:3000/approval';

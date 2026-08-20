@@ -1,15 +1,17 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { CryptoService, GeneratedApprovalCredentials } from '../../application/ports/crypto-service';
 
 export class NodeCryptoService implements CryptoService {
+  constructor(private readonly hashKey: string) {}
+
   createApprovalCredentials(): GeneratedApprovalCredentials {
     const token = randomBytes(32).toString('base64url');
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    const otp = String(randomInt(100000, 1000000));
     return { token, tokenHash: this.hash(token), otp, otpHash: this.hash(otp) };
   }
 
   hash(value: string): string {
-    return createHash('sha256').update(value).digest('hex');
+    return createHmac('sha256', this.hashKey).update(value).digest('hex');
   }
 
   matches(value: string, hash: string): boolean {

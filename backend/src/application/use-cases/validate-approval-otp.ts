@@ -24,6 +24,9 @@ export class ValidateApprovalOtp {
     if (request.status !== 'PENDING' || approver.status !== 'PENDING') {
       throw new InvalidStateTransitionError('This approval is no longer pending.');
     }
+    if (approver.otpValidatedAt) {
+      throw new InvalidStateTransitionError('This one-time code has already been used.');
+    }
     if (approver.otpAttempts >= this.maxAttempts) throw new OtpAttemptLimitExceededError();
     if (new Date(approver.otpExpiresAt).getTime() <= this.clock().getTime()) throw new ExpiredOtpError();
     if (!this.crypto.matches(otp, approver.otpHash)) {
