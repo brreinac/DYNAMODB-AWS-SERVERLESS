@@ -1,0 +1,1 @@
+import React from 'react'; import { createRoot } from 'react-dom/client'; import '@shared/styles.css'; import DashboardApp from './DashboardApp'; createRoot(document.getElementById('root')!).render(<main className="page"><DashboardApp /></main>);

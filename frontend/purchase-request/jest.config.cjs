@@ -1,0 +1,1 @@
+module.exports = { preset: 'ts-jest', testEnvironment: 'jsdom', setupFilesAfterEnv: ['<rootDir>/../shared/src/setup-tests.ts'], roots: ['<rootDir>/test'], collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/index.tsx'], coverageThreshold: { global: { lines: 60, functions: 60, statements: 60, branches: 50 } }, moduleNameMapper: { '^@shared/(.*)$': '<rootDir>/../shared/src/$1' } };
