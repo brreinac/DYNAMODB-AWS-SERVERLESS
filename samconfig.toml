@@ -1,0 +1,11 @@
+version = 0.1
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.validate.parameters]
+lint = true
+
+# No deployment profile or automatic deployment configuration is committed.
+# Add explicit, reviewed deploy parameters only after AWS approval.

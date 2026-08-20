@@ -1,0 +1,130 @@
+openapi: 3.0.3
+info:
+  title: Purchase Approval API
+  version: 1.0.0
+  description: REST API for a three-approver purchase workflow. Approval tokens are only accepted as path components and must never be logged.
+servers:
+  - url: http://localhost:3004
+paths:
+  /api/solicitudes:
+    post:
+      summary: Create a purchase request and simulated approval messages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRequest' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseRequest' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+    get:
+      summary: List purchase requests
+      responses:
+        '200': { description: Requests, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PurchaseRequest' } } } } }
+  /api/solicitudes/{id}:
+    get:
+      summary: Get a purchase request
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      responses:
+        '200': { description: Request, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseRequest' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/solicitudes/{id}/evidencia.pdf:
+    get:
+      summary: Redirect to a short-lived private evidence download URL
+      parameters: [{ $ref: '#/components/parameters/RequestId' }]
+      responses:
+        '302': { description: Temporary S3 pre-signed URL }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/approvals/{token}:
+    get:
+      summary: Read the approval session associated with a secure link
+      parameters: [{ $ref: '#/components/parameters/ApprovalToken' }]
+      responses:
+        '200': { description: Approval session }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/approvals/{token}/otp:
+    post:
+      summary: Validate the six-digit OTP (valid for three minutes and one use)
+      parameters: [{ $ref: '#/components/parameters/ApprovalToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otp]
+              properties: { otp: { type: string, pattern: '^\\d{6}$' } }
+      responses:
+        '200': { description: OTP validated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: Invalid attempt limit reached }
+  /api/approvals/{token}/approve:
+    post:
+      summary: Record a simulated digital signature after OTP validation
+      parameters: [{ $ref: '#/components/parameters/ApprovalToken' }]
+      responses:
+        '200': { description: Decision recorded }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Approval or request is not pending }
+  /api/approvals/{token}/reject:
+    post:
+      summary: Reject a request after OTP validation
+      parameters: [{ $ref: '#/components/parameters/ApprovalToken' }]
+      responses:
+        '200': { description: Rejection recorded }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Approval or request is not pending }
+  /mock-mail:
+    get:
+      summary: List simulated delivery messages for assessment and local testing
+      responses:
+        '200': { description: Simulated messages }
+components:
+  parameters:
+    RequestId: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    ApprovalToken: { name: token, in: path, required: true, schema: { type: string }, description: Opaque 256-bit approval credential. }
+  responses:
+    ValidationError: { description: Invalid payload }
+    Unauthorized: { description: Invalid token, invalid OTP, or expired OTP }
+    NotFound: { description: Resource or evidence not found }
+  schemas:
+    CreateRequest:
+      type: object
+      required: [requester, title, description, amount, approvers]
+      properties:
+        requester: { $ref: '#/components/schemas/Person' }
+        title: { type: string, minLength: 1 }
+        description: { type: string, minLength: 1 }
+        amount: { type: number, exclusiveMinimum: 0 }
+        currency: { type: string, example: USD }
+        approvers:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: { $ref: '#/components/schemas/Person' }
+    Person:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+    PurchaseRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, COMPLETED, REJECTED] }
+        title: { type: string }
+        description: { type: string }
+        amount: { type: number }
+        currency: { type: string }
+        requester: { $ref: '#/components/schemas/Person' }
+        approvers:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Person'
+              - type: object
+                properties:
+                  status: { type: string, enum: [PENDING, SIGNED, REJECTED] }
+                  signedAt: { type: string, format: date-time }
+        evidenceAvailable: { type: boolean }

@@ -1,0 +1,6 @@
+packages:
+  - backend
+  - frontend/shell
+  - frontend/purchase-request
+  - frontend/request-dashboard
+  - frontend/approval

@@ -2,6 +2,7 @@
   "name": "purchase-approval-serverless",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@11.19.0",
   "workspaces": [
     "backend",
     "frontend/shell",
