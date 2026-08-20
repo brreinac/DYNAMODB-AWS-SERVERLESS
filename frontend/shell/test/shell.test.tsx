@@ -5,6 +5,7 @@ jest.mock('requestDashboard/DashboardApp', () => () => <div>Dashboard remote</di
 jest.mock('approval/ApprovalApp', () => () => <div>Approval remote</div>, { virtual: true });
 
 test('loads the shell header', async () => {
+  document.body.innerHTML = '<div id="root"></div>';
   await import('../src/bootstrap');
   expect(await screen.findByText('Purchase approvals')).toBeInTheDocument();
 });
