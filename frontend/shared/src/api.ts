@@ -1,5 +1,7 @@
 import { ApprovalSession, ApiErrorPayload, PurchaseRequest } from './types';
 
+declare const process: { env: Record<string, string | undefined> };
+
 const baseUrl = process.env.API_BASE_URL ?? 'http://localhost:3004';
 
 export class ApiError extends Error {
