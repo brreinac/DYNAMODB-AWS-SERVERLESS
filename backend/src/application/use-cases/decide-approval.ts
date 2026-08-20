@@ -18,45 +18,52 @@ export class DecideApproval {
   ) {}
 
   async execute(token: string, decision: 'approve' | 'reject'): Promise<{ status: string; evidenceAvailable: boolean }> {
-    const located = await this.repository.findByTokenHash(this.crypto.hash(token));
-    if (!located) throw new InvalidApprovalTokenError();
-    const { request, approver } = located;
-    const now = this.clock();
-    if (request.status !== 'PENDING' || approver.status !== 'PENDING') {
-      throw new InvalidStateTransitionError();
-    }
-    if (!approver.otpValidatedAt || new Date(approver.otpExpiresAt).getTime() <= now.getTime()) {
-      throw new ExpiredOtpError();
-    }
-
-    const approvalStatus = decision === 'approve' ? 'SIGNED' : 'REJECTED';
-    const pendingAfterDecision = request.approvers.filter((item) => item.id !== approver.id && item.status === 'PENDING');
-    const requestStatus = approvalStatus === 'REJECTED' ? 'REJECTED' : pendingAfterDecision.length === 0 ? 'COMPLETED' : 'PENDING';
-    let updated;
-    try {
-      updated = await this.repository.recordDecision({
-        requestId: request.id,
-        approverId: approver.id,
-        approvalStatus,
-        signedAt: now.toISOString(),
-        requestStatus,
-        ...(requestStatus === 'COMPLETED' ? { completedAt: now.toISOString() } : {}),
-        expectedVersion: request.version,
-      });
-    } catch (error) {
-      // Conditional persistence failures represent a concurrent or duplicate decision.
-      if (error instanceof Error && /Conditional|TransactionCanceled/.test(error.name)) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const located = await this.repository.findByTokenHash(this.crypto.hash(token));
+      if (!located) throw new InvalidApprovalTokenError();
+      const { request, approver } = located;
+      const now = this.clock();
+      if (request.status !== 'PENDING' || approver.status !== 'PENDING') {
         throw new InvalidStateTransitionError();
       }
-      throw error;
-    }
+      if (!approver.otpValidatedAt || new Date(approver.otpExpiresAt).getTime() <= now.getTime()) {
+        throw new ExpiredOtpError();
+      }
 
-    if (updated.status !== 'COMPLETED' || updated.evidenceKey) {
-      return { status: updated.status, evidenceAvailable: Boolean(updated.evidenceKey) };
+      const approvalStatus = decision === 'approve' ? 'SIGNED' : 'REJECTED';
+      const pendingAfterDecision = request.approvers.filter(
+        (item) => item.id !== approver.id && item.status === 'PENDING',
+      );
+      const requestStatus =
+        approvalStatus === 'REJECTED' ? 'REJECTED' : pendingAfterDecision.length === 0 ? 'COMPLETED' : 'PENDING';
+      try {
+        const updated = await this.repository.recordDecision({
+          requestId: request.id,
+          approverId: approver.id,
+          approvalStatus,
+          signedAt: now.toISOString(),
+          requestStatus,
+          ...(requestStatus === 'COMPLETED' ? { completedAt: now.toISOString() } : {}),
+          expectedVersion: request.version,
+        });
+        if (updated.status !== 'COMPLETED' || updated.evidenceKey) {
+          return { status: updated.status, evidenceAvailable: Boolean(updated.evidenceKey) };
+        }
+        const evidenceKey = `evidence/${updated.id}.pdf`;
+        await this.evidenceStorage.put(evidenceKey, await this.evidenceGenerator.generate(updated));
+        await this.repository.attachEvidence(updated.id, evidenceKey);
+        return { status: 'COMPLETED', evidenceAvailable: true };
+      } catch (error) {
+        // Optimistic-write conflicts can occur when independent approvers act together.
+        if (error instanceof Error && /Conditional|TransactionCanceled/.test(error.name) && attempt < 2) {
+          continue;
+        }
+        if (error instanceof Error && /Conditional|TransactionCanceled/.test(error.name)) {
+          throw new InvalidStateTransitionError();
+        }
+        throw error;
+      }
     }
-    const evidenceKey = `evidence/${updated.id}.pdf`;
-    await this.evidenceStorage.put(evidenceKey, await this.evidenceGenerator.generate(updated));
-    await this.repository.attachEvidence(updated.id, evidenceKey);
-    return { status: 'COMPLETED', evidenceAvailable: true };
+    throw new InvalidStateTransitionError();
   }
 }

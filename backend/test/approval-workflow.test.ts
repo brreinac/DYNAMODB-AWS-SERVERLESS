@@ -21,7 +21,7 @@ describe('approval workflow', () => {
     expect(completed.status).toBe('COMPLETED');
     expect(completed.evidenceAvailable).toBe(true);
     expect(completed.approvers.every((approver) => approver.status === 'SIGNED')).toBe(true);
-    await expect(fixture.evidence.execute(created.id)).resolves.toContain('memory://evidence/');
+    await expect(fixture.evidence.execute(created.id)).resolves.toContain('data:application/pdf;base64,');
     expect(fixture.storage.files.get(`evidence/${created.id}.pdf`)?.subarray(0, 4).toString()).toBe('%PDF');
   });
 

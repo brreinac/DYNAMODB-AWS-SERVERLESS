@@ -8,7 +8,9 @@ export class InMemoryEvidenceStorage implements EvidenceStorage {
   }
 
   async getDownloadUrl(key: string): Promise<string> {
-    if (!this.files.has(key)) throw new Error('Evidence file is missing.');
-    return `memory://evidence/${encodeURIComponent(key)}`;
+    const content = this.files.get(key);
+    if (!content) throw new Error('Evidence file is missing.');
+    // A data URL keeps the local adapter self-contained while the deployed adapter returns S3 pre-signed URLs.
+    return `data:application/pdf;base64,${content.toString('base64')}`;
   }
 }
