@@ -1,0 +1,44 @@
+import { APIGatewayProxyHandlerV2 } from 'aws-lambda';
+import { CreatePurchaseRequestInput } from '../domain/entities/purchase-request';
+import { dependencies } from './dependencies';
+import { errorResponse, json, parseBody } from './http';
+
+export const handler: APIGatewayProxyHandlerV2 = async (event) => {
+  try {
+    if (event.requestContext.http.method === 'OPTIONS') return json(204, {});
+    const method = event.requestContext.http.method;
+    const path = event.rawPath.replace(/\/$/, '') || '/';
+    const container = dependencies();
+
+    if (method === 'POST' && path === '/api/solicitudes') {
+      return json(201, await container.createRequest.execute(parseBody<CreatePurchaseRequestInput>(event.body)));
+    }
+    if (method === 'GET' && path === '/api/solicitudes') return json(200, await container.getRequests.list());
+    if (method === 'GET' && path === '/mock-mail') return json(200, await container.mailbox.list());
+
+    const evidence = path.match(/^\/api\/solicitudes\/([^/]+)\/evidencia\.pdf$/);
+    if (method === 'GET' && evidence) {
+      const url = await container.getEvidenceDownload.execute(decodeURIComponent(evidence[1]));
+      return { statusCode: 302, headers: { location: url } };
+    }
+    const request = path.match(/^\/api\/solicitudes\/([^/]+)$/);
+    if (method === 'GET' && request) return json(200, await container.getRequests.byId(decodeURIComponent(request[1])));
+
+    const approval = path.match(/^\/api\/approvals\/([^/]+)(?:\/(otp|approve|reject))?$/);
+    if (approval) {
+      const [, encodedToken, action] = approval;
+      const token = decodeURIComponent(encodedToken);
+      if (method === 'GET' && !action) return json(200, await container.getApprovalSession.execute(token));
+      if (method === 'POST' && action === 'otp') {
+        const body = parseBody<{ otp: string }>(event.body);
+        return json(200, await container.validateOtp.execute(token, body.otp));
+      }
+      if (method === 'POST' && (action === 'approve' || action === 'reject')) {
+        return json(200, await container.decideApproval.execute(token, action));
+      }
+    }
+    return json(404, { error: { code: 'NOT_FOUND', message: 'Route not found.' } });
+  } catch (error) {
+    return errorResponse(error);
+  }
+};
