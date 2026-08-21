@@ -18,6 +18,8 @@
     "build": "pnpm -r --if-present run build"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "esbuild": "^0.28.2",
     "eslint": "^9.8.0",
     "prettier": "^3.3.3",
     "typescript": "^5.5.4",

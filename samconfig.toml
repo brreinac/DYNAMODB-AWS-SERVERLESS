@@ -9,3 +9,15 @@ lint = true
 
 # No deployment profile or automatic deployment configuration is committed.
 # Add explicit, reviewed deploy parameters only after AWS approval.
+
+[default.deploy.parameters]
+stack_name = "purchase-approval"
+resolve_s3 = true
+s3_prefix = "purchase-approval"
+region = "us-east-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+image_repositories = []
+
+[default.global.parameters]
+region = "us-east-1"

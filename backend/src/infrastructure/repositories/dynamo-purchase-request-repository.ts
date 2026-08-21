@@ -1,7 +1,5 @@
 import {
   DynamoDBDocumentClient,
-  GetCommand,
-  PutCommand,
   QueryCommand,
   ScanCommand,
   TransactWriteCommand,
@@ -27,12 +25,41 @@ type ApproverItem = Approver & {
 const requestKey = (id: string) => `REQUEST#${id}`;
 
 function requestFromItems(requestItem: RequestItem, approverItems: ApproverItem[]): PurchaseRequest {
-  const { PK: _pk, SK: _sk, entityType: _entityType, ...request } = requestItem;
-  return { ...request, approvers: approverItems.sort((a, b) => a.SK.localeCompare(b.SK)).map(toApprover) };
+  const {
+    PK,
+    SK,
+    entityType,
+    ...request
+  } = requestItem;
+
+  void PK;
+  void SK;
+  void entityType;
+
+  return {
+    ...request,
+    approvers: approverItems
+      .sort((a, b) => a.SK.localeCompare(b.SK))
+      .map(toApprover),
+  };
 }
 
 function toApprover(item: ApproverItem): Approver {
-  const { PK: _pk, SK: _sk, entityType: _entityType, GSI1PK: _gsi1pk, GSI1SK: _gsi1sk, ...approver } = item;
+  const {
+    PK,
+    SK,
+    entityType,
+    GSI1PK,
+    GSI1SK,
+    ...approver
+  } = item;
+
+  void PK;
+  void SK;
+  void entityType;
+  void GSI1PK;
+  void GSI1SK;
+
   return approver;
 }
 
@@ -54,10 +81,15 @@ export class DynamoPurchaseRequestRepository implements PurchaseRequestRepositor
       GSI1SK: `${pk}#APPROVER#${approver.id}`,
       ...approver,
     }));
+
     await this.client.send(
       new TransactWriteCommand({
         TransactItems: [requestItem, ...approverItems].map((Item) => ({
-          Put: { TableName: this.tableName, Item, ConditionExpression: 'attribute_not_exists(PK)' },
+          Put: {
+            TableName: this.tableName,
+            Item,
+            ConditionExpression: 'attribute_not_exists(PK)',
+          },
         })),
       }),
     );
@@ -71,7 +103,9 @@ export class DynamoPurchaseRequestRepository implements PurchaseRequestRepositor
         ExpressionAttributeValues: { ':type': 'REQUEST' },
       }),
     );
+
     const items = (result.Items ?? []) as RequestItem[];
+
     return Promise.all(items.map((item) => this.getById(item.id).then((request) => request!)));
   }
 
@@ -83,10 +117,16 @@ export class DynamoPurchaseRequestRepository implements PurchaseRequestRepositor
         ExpressionAttributeValues: { ':pk': requestKey(requestId) },
       }),
     );
+
     const items = result.Items ?? [];
     const request = items.find((item) => item.SK === 'REQUEST') as RequestItem | undefined;
+
     if (!request) return undefined;
-    return requestFromItems(request, items.filter((item) => item.entityType === 'APPROVER') as ApproverItem[]);
+
+    return requestFromItems(
+      request,
+      items.filter((item) => item.entityType === 'APPROVER') as ApproverItem[],
+    );
   }
 
   async findByTokenHash(tokenHash: string) {
@@ -99,19 +139,32 @@ export class DynamoPurchaseRequestRepository implements PurchaseRequestRepositor
         Limit: 1,
       }),
     );
+
     const approverItem = result.Items?.[0] as ApproverItem | undefined;
+
     if (!approverItem) return undefined;
+
     const request = await this.getById(approverItem.PK.replace('REQUEST#', ''));
+
     if (!request) return undefined;
+
     const approver = request.approvers.find((item) => item.id === approverItem.id);
+
     return approver ? { request, approver } : undefined;
   }
 
-  async updateOtp(requestId: string, approverId: string, patch: { otpAttempts: number; otpValidatedAt?: string }): Promise<void> {
+  async updateOtp(
+    requestId: string,
+    approverId: string,
+    patch: { otpAttempts: number; otpValidatedAt?: string },
+  ): Promise<void> {
     await this.client.send(
       new UpdateCommand({
         TableName: this.tableName,
-        Key: { PK: requestKey(requestId), SK: `APPROVER#${approverId}` },
+        Key: {
+          PK: requestKey(requestId),
+          SK: `APPROVER#${approverId}`,
+        },
         UpdateExpression: 'SET otpAttempts = :attempts, otpValidatedAt = :validatedAt',
         ExpressionAttributeValues: {
           ':attempts': patch.otpAttempts,
@@ -131,13 +184,17 @@ export class DynamoPurchaseRequestRepository implements PurchaseRequestRepositor
     expectedVersion: number;
   }): Promise<PurchaseRequest> {
     const pk = requestKey(input.requestId);
+
     await this.client.send(
       new TransactWriteCommand({
         TransactItems: [
           {
             Update: {
               TableName: this.tableName,
-              Key: { PK: pk, SK: `APPROVER#${input.approverId}` },
+              Key: {
+                PK: pk,
+                SK: `APPROVER#${input.approverId}`,
+              },
               UpdateExpression: 'SET #status = :approvalStatus, signedAt = :signedAt',
               ConditionExpression: '#status = :pending',
               ExpressionAttributeNames: { '#status': 'status' },
@@ -151,7 +208,10 @@ export class DynamoPurchaseRequestRepository implements PurchaseRequestRepositor
           {
             Update: {
               TableName: this.tableName,
-              Key: { PK: pk, SK: 'REQUEST' },
+              Key: {
+                PK: pk,
+                SK: 'REQUEST',
+              },
               UpdateExpression:
                 'SET #status = :requestStatus, updatedAt = :updatedAt, completedAt = :completedAt, version = :nextVersion',
               ConditionExpression: '#status = :pending AND version = :expectedVersion',
@@ -169,8 +229,13 @@ export class DynamoPurchaseRequestRepository implements PurchaseRequestRepositor
         ],
       }),
     );
+
     const updated = await this.getById(input.requestId);
-    if (!updated) throw new Error('Request disappeared after decision transaction.');
+
+    if (!updated) {
+      throw new Error('Request disappeared after decision transaction.');
+    }
+
     return updated;
   }
 
@@ -178,10 +243,15 @@ export class DynamoPurchaseRequestRepository implements PurchaseRequestRepositor
     await this.client.send(
       new UpdateCommand({
         TableName: this.tableName,
-        Key: { PK: requestKey(requestId), SK: 'REQUEST' },
+        Key: {
+          PK: requestKey(requestId),
+          SK: 'REQUEST',
+        },
         UpdateExpression: 'SET evidenceKey = :key',
         ConditionExpression: 'attribute_not_exists(evidenceKey)',
-        ExpressionAttributeValues: { ':key': evidenceKey },
+        ExpressionAttributeValues: {
+          ':key': evidenceKey,
+        },
       }),
     );
   }

@@ -1,86 +1,58 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Private, serverless purchase approval workflow. This template is deployment-ready but is not deployed by this project.
-
-Parameters:
-  FrontendOrigin:
-    Type: String
-    Default: http://localhost:3000
-    Description: Allowed origin for the shell application.
-  EvidenceUrlTtlSeconds:
-    Type: Number
-    Default: 300
-    MinValue: 60
-    MaxValue: 900
-  CredentialHashKey:
-    Type: String
-    NoEcho: true
-    MinLength: 32
-    Description: High-entropy HMAC key supplied at deployment time; never commit this value.
-  ApprovalBaseUrl:
-    Type: String
-    Default: http://localhost:3000/approval
-    Description: Public shell route used in simulated approval links.
+Description: Purchase Approval Serverless Application
 
 Globals:
   Function:
-    Runtime: nodejs20.x
-    Architectures: [arm64]
+    Runtime: nodejs24.x
+    Architectures:
+      - arm64
+    Timeout: 30
     MemorySize: 512
-    Timeout: 29
-    Tracing: Active
     Environment:
       Variables:
         STORAGE_MODE: aws
-        TABLE_NAME: !Ref PurchaseApprovalTable
-        EVIDENCE_BUCKET_NAME: !Ref EvidenceBucket
-        FRONTEND_ORIGIN: !Ref FrontendOrigin
-        EVIDENCE_URL_TTL_SECONDS: !Ref EvidenceUrlTtlSeconds
-        OTP_TTL_SECONDS: 180
-        OTP_MAX_ATTEMPTS: 5
-        APPROVAL_CREDENTIAL_HMAC_KEY: !Ref CredentialHashKey
-        APPROVAL_BASE_URL: !Ref ApprovalBaseUrl
-
+        TABLE_NAME:
+          Ref: PurchaseApprovalTable
+        EVIDENCE_BUCKET_NAME:
+          Ref: EvidenceBucket
+        OTP_TTL_SECONDS: 600
 Resources:
-  PurchaseApprovalApi:
-    Type: AWS::Serverless::Api
-    Properties:
-      StageName: v1
-      EndpointConfiguration: REGIONAL
-      Cors:
-        AllowOrigin: !Sub "'${FrontendOrigin}'"
-        AllowHeaders: "'content-type'"
-        AllowMethods: "'GET,POST,OPTIONS'"
-
   BackendApiFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: backend/
-      Handler: dist/handlers/api.handler
-      Description: Stateless REST API for requests, approval OTPs, simulated mail, and evidence.
+      Handler: src/handlers/api.handler
       Policies:
         - DynamoDBCrudPolicy:
-            TableName: !Ref PurchaseApprovalTable
-        - S3WritePolicy:
-            BucketName: !Ref EvidenceBucket
-        - Statement:
-            - Effect: Allow
-              Action: s3:GetObject
-              Resource: !Sub '${EvidenceBucket.Arn}/evidence/*'
+            TableName:
+              Ref: PurchaseApprovalTable
+        - S3CrudPolicy:
+            BucketName:
+              Ref: EvidenceBucket
       Events:
-        AnyApiRoute:
+        Api:
           Type: Api
           Properties:
-            RestApiId: !Ref PurchaseApprovalApi
+            RestApiId:
+              Ref: PurchaseApprovalApi
             Path: /{proxy+}
             Method: ANY
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
-        EntryPoints: [src/handlers/api.ts]
-        Target: es2022
-        Minify: false
+        Minify: true
+        Target: es2020
         Sourcemap: true
+        EntryPoints:
+          - src/handlers/api.ts
+
+  PurchaseApprovalApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      EndpointConfiguration:
+        Type: REGIONAL
 
   PurchaseApprovalTable:
     Type: AWS::DynamoDB::Table
@@ -109,50 +81,37 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
-      PointInTimeRecoverySpecification:
-        PointInTimeRecoveryEnabled: true
-      SSESpecification:
-        SSEEnabled: true
-      DeletionProtectionEnabled: true
-      Tags:
-        - Key: Application
-          Value: purchase-approval
 
   EvidenceBucket:
     Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
     Properties:
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
-      PublicAccessBlockConfiguration:
-        BlockPublicAcls: true
-        BlockPublicPolicy: true
-        IgnorePublicAcls: true
-        RestrictPublicBuckets: true
-      OwnershipControls:
-        Rules:
-          - ObjectOwnership: BucketOwnerEnforced
       LifecycleConfiguration:
         Rules:
-          - Id: RetainEvidenceForOneYear
+          - Id: DeleteOldEvidence
             Status: Enabled
-            ExpirationInDays: 365
+            ExpirationInDays: 30
 
   BackendApiLogGroup:
     Type: AWS::Logs::LogGroup
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
     Properties:
-      LogGroupName: !Sub '/aws/lambda/${BackendApiFunction}'
-      RetentionInDays: 30
+      RetentionInDays: 1
 
 Outputs:
-  ApiBaseUrl:
-    Description: API Gateway base URL after an explicitly approved deployment.
-    Value: !Sub 'https://${PurchaseApprovalApi}.execute-api.${AWS::Region}.amazonaws.com/v1'
+  ApiUrl:
+    Description: Purchase Approval API endpoint
+    Value:
+      Fn::Sub: https://${PurchaseApprovalApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/
+
+  PurchaseApprovalTableName:
+    Description: DynamoDB table name
+    Value:
+      Ref: PurchaseApprovalTable
+
   EvidenceBucketName:
-    Description: Private S3 bucket containing generated evidence PDFs.
-    Value: !Ref EvidenceBucket
+    Description: S3 evidence bucket name
+    Value:
+      Ref: EvidenceBucket
