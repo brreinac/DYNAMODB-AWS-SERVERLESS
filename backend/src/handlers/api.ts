@@ -40,13 +40,6 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       return {
         statusCode: 302,
         headers: {
-          ...{
-            'content-type': 'application/json; charset=utf-8',
-            'access-control-allow-origin':
-              process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000',
-            'access-control-allow-headers': 'content-type',
-            'access-control-allow-methods': 'GET,POST,OPTIONS',
-          },
           location: url,
         },
         body: '',

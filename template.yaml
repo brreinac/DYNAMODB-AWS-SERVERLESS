@@ -1,6 +1,14 @@
 AWSTemplateFormatVersion: '2010-09-09'
+
 Transform: AWS::Serverless-2016-10-31
+
 Description: Purchase Approval Serverless Application
+
+Parameters:
+  ApprovalCredentialHmacKey:
+    Type: String
+    NoEcho: true
+    MinLength: 32
 
 Globals:
   Function:
@@ -17,6 +25,9 @@ Globals:
         EVIDENCE_BUCKET_NAME:
           Ref: EvidenceBucket
         OTP_TTL_SECONDS: 600
+        APPROVAL_CREDENTIAL_HMAC_KEY:
+          Ref: ApprovalCredentialHmacKey
+
 Resources:
   BackendApiFunction:
     Type: AWS::Serverless::Function

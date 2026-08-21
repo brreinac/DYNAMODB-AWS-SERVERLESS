@@ -1,0 +1,1 @@
+{"resource":"/{proxy+}","path":"/mock-mail","httpMethod":"GET","headers":{},"multiValueHeaders":{},"queryStringParameters":null,"multiValueQueryStringParameters":null,"pathParameters":{"proxy":"mock-mail"},"stageVariables":null,"requestContext":{},"body":null,"isBase64Encoded":false}
