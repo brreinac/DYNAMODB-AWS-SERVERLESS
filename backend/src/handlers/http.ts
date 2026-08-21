@@ -1,4 +1,4 @@
-import { APIGatewayProxyResultV2 } from 'aws-lambda';
+import { APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { ApplicationError, ValidationError } from '../domain/errors/application-error';
 
 const headers = {
@@ -8,7 +8,7 @@ const headers = {
   'access-control-allow-methods': 'GET,POST,OPTIONS',
 };
 
-export function json(statusCode: number, body: unknown): APIGatewayProxyResultV2 {
+export function json(statusCode: number, body: unknown): APIGatewayProxyStructuredResultV2 {
   return { statusCode, headers, body: JSON.stringify(body) };
 }
 
@@ -21,7 +21,7 @@ export function parseBody<T>(body: string | undefined): T {
   }
 }
 
-export function errorResponse(error: unknown): APIGatewayProxyResultV2 {
+export function errorResponse(error: unknown): APIGatewayProxyStructuredResultV2 {
   if (error instanceof ApplicationError) {
     return json(error.statusCode, { error: { code: error.code, message: error.message } });
   }

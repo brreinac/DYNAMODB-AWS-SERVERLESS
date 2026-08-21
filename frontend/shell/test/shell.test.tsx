@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 
 jest.mock('purchaseRequest/CreateRequestApp', () => () => <div>Create remote</div>, { virtual: true });
 jest.mock('requestDashboard/DashboardApp', () => () => <div>Dashboard remote</div>, { virtual: true });
@@ -6,6 +6,8 @@ jest.mock('approval/ApprovalApp', () => () => <div>Approval remote</div>, { virt
 
 test('loads the shell header', async () => {
   document.body.innerHTML = '<div id="root"></div>';
-  await import('../src/bootstrap');
+  await act(async () => {
+    await import('../src/bootstrap');
+  });
   expect(await screen.findByText('Purchase approvals')).toBeInTheDocument();
 });

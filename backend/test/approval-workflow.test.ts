@@ -45,11 +45,11 @@ describe('approval workflow', () => {
     const created = await fixture.create.execute(validInput());
     const [first, second] = await fixture.mailbox.list();
     const rejected = credentialsFromMail(first.body);
+    const other = credentialsFromMail(second.body);
     await fixture.otp.execute(rejected.token, rejected.otp);
+    await fixture.otp.execute(other.token, other.otp);
     await expect(fixture.decide.execute(rejected.token, 'reject')).resolves.toMatchObject({ status: 'REJECTED' });
 
-    const other = credentialsFromMail(second.body);
-    await fixture.otp.execute(other.token, other.otp);
     await expect(fixture.decide.execute(other.token, 'approve')).rejects.toBeInstanceOf(InvalidStateTransitionError);
     expect((await fixture.requests.byId(created.id)).status).toBe('REJECTED');
   });
