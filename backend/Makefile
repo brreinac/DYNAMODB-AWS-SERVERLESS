@@ -1,0 +1,4 @@
+build-BackendApiFunction:
+	powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Copy-Item -Path 'dist\*' -Destination '$(ARTIFACTS_DIR)' -Recurse -Force"
+	powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "New-Item -ItemType Directory -Path '$(ARTIFACTS_DIR)\node_modules\pdfkit' -Force | Out-Null; Copy-Item -Path 'node_modules\pdfkit\*' -Destination '$(ARTIFACTS_DIR)\node_modules\pdfkit' -Recurse -Force"
+	powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "New-Item -ItemType Directory -Path '$(ARTIFACTS_DIR)\data' -Force | Out-Null; Copy-Item -Path 'node_modules\pdfkit\js\data\*.afm' -Destination '$(ARTIFACTS_DIR)\data' -Force"

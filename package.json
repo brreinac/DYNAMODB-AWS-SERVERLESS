@@ -15,7 +15,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,json,yml,yaml,md}\" --ignore-path .gitignore",
     "test": "pnpm -r --if-present run test",
     "test:coverage": "pnpm -r --if-present run test:coverage",
-    "build": "pnpm -r --if-present run build"
+    "build": "pnpm -r --if-present run build",
+    "build:aws": "node scripts/build-aws.js"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

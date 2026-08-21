@@ -118,11 +118,11 @@ Outputs:
       Fn::Sub: https://${PurchaseApprovalApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/
 
   PurchaseApprovalTableName:
-    Description: DynamoDB table name
+    Description: Purchase Approval DynamoDB table name
     Value:
       Ref: PurchaseApprovalTable
 
   EvidenceBucketName:
-    Description: S3 evidence bucket name
+    Description: Evidence S3 bucket name
     Value:
       Ref: EvidenceBucket
