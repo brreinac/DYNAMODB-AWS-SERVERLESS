@@ -1,1 +1,13 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "jsx": "react-jsx", "baseUrl": ".", "types": ["jest", "@testing-library/jest-dom"], "paths": { "@shared/*": ["../shared/src/*"] } }, "include": ["src/**/*.ts", "src/**/*.tsx"] }
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+      "jsx": "react-jsx",
+      "module": "ESNext",
+      "baseUrl": ".",
+      "types": ["jest", "@testing-library/jest-dom"],
+      "paths": {
+        "@shared/*": ["../shared/src/*"]
+      }
+    },
+    "include": ["src/**/*.ts", "src/**/*.tsx"]
+  }

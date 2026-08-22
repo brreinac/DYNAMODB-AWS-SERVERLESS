@@ -38,7 +38,7 @@ export function dependencies(): Dependencies {
   );
   const otpTtlSeconds = Number(process.env.OTP_TTL_SECONDS ?? 180);
   const maxAttempts = Number(process.env.OTP_MAX_ATTEMPTS ?? 5);
-  const approvalBaseUrl = process.env.APPROVAL_BASE_URL ?? 'http://localhost:3000/approval';
+  const approvalBaseUrl = process.env.APPROVAL_BASE_URL ?? 'http://localhost:3000/shell';  
   const evidenceUrlTtlSeconds = Number(process.env.EVIDENCE_URL_TTL_SECONDS ?? 300);
 
   if (isAws) {

@@ -65,7 +65,10 @@ export class CreatePurchaseRequest {
           to: delivery.email,
           subject: `Approval requested: ${request.title}`,
           // The mailbox is a controlled assessment simulator. Credentials are never written to logs.
-          body: `Hello ${delivery.name},\n\nReview request ${request.id}: ${this.approvalBaseUrl}/${delivery.token}\nYour one-time code is ${delivery.otp}. It expires in 3 minutes.`,
+          body: `Hello ${delivery.name},
+
+          Review request ${request.id}: ${this.approvalBaseUrl}/#/approval/${delivery.token}
+          Your one-time code is ${delivery.otp}. It expires in 3 minutes.`,
         }),
       ),
     );

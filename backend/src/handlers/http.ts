@@ -53,7 +53,13 @@ export function errorResponse(
 
   console.error(
     'Unhandled request error',
-    error instanceof Error ? error.name : 'unknown',
+    error instanceof Error
+      ? {
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+        }
+      : error,
   );
 
   return json(500, {

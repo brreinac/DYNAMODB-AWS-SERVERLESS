@@ -10,6 +10,10 @@ Parameters:
     NoEcho: true
     MinLength: 32
 
+  FrontendOrigin:
+    Type: String
+    Default: http://purchase-approval-frontend-575749731843.s3-website-us-east-1.amazonaws.com
+
 Globals:
   Function:
     Runtime: nodejs24.x
@@ -17,89 +21,125 @@ Globals:
       - arm64
     Timeout: 30
     MemorySize: 512
+
     Environment:
       Variables:
         STORAGE_MODE: aws
+
         TABLE_NAME:
           Ref: PurchaseApprovalTable
+
         EVIDENCE_BUCKET_NAME:
           Ref: EvidenceBucket
+
         OTP_TTL_SECONDS: 600
+
         APPROVAL_CREDENTIAL_HMAC_KEY:
           Ref: ApprovalCredentialHmacKey
+
+        FRONTEND_ORIGIN:
+          Ref: FrontendOrigin
+
+        APPROVAL_BASE_URL:
+          Fn::Sub: '${FrontendOrigin}/shell'
 
 Resources:
   BackendApiFunction:
     Type: AWS::Serverless::Function
+
     Properties:
       CodeUri: backend/
       Handler: src/handlers/api.handler
+
       Policies:
         - DynamoDBCrudPolicy:
             TableName:
               Ref: PurchaseApprovalTable
+
         - S3CrudPolicy:
             BucketName:
               Ref: EvidenceBucket
+
       Events:
         Api:
           Type: Api
+
           Properties:
             RestApiId:
               Ref: PurchaseApprovalApi
+
             Path: /{proxy+}
+
             Method: ANY
+
     Metadata:
       BuildMethod: esbuild
+
       BuildProperties:
         Minify: true
         Target: es2020
         Sourcemap: true
+
         EntryPoints:
           - src/handlers/api.ts
 
   PurchaseApprovalApi:
     Type: AWS::Serverless::Api
+
     Properties:
       StageName: Prod
+
       EndpointConfiguration:
         Type: REGIONAL
 
   PurchaseApprovalTable:
     Type: AWS::DynamoDB::Table
+
     Properties:
       BillingMode: PAY_PER_REQUEST
+
       AttributeDefinitions:
         - AttributeName: PK
           AttributeType: S
+
         - AttributeName: SK
           AttributeType: S
+
         - AttributeName: GSI1PK
           AttributeType: S
+
         - AttributeName: GSI1SK
           AttributeType: S
+
       KeySchema:
         - AttributeName: PK
           KeyType: HASH
+
         - AttributeName: SK
           KeyType: RANGE
+
       GlobalSecondaryIndexes:
         - IndexName: TokenLookup
+
           KeySchema:
             - AttributeName: GSI1PK
               KeyType: HASH
+
             - AttributeName: GSI1SK
               KeyType: RANGE
+
           Projection:
             ProjectionType: ALL
 
   EvidenceBucket:
     Type: AWS::S3::Bucket
+
     Properties:
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
+
       LifecycleConfiguration:
         Rules:
           - Id: DeleteOldEvidence
@@ -108,21 +148,25 @@ Resources:
 
   BackendApiLogGroup:
     Type: AWS::Logs::LogGroup
+
     Properties:
       RetentionInDays: 1
 
 Outputs:
   ApiUrl:
     Description: Purchase Approval API endpoint
+
     Value:
       Fn::Sub: https://${PurchaseApprovalApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/
 
   PurchaseApprovalTableName:
     Description: Purchase Approval DynamoDB table name
+
     Value:
       Ref: PurchaseApprovalTable
 
   EvidenceBucketName:
     Description: Evidence S3 bucket name
+
     Value:
       Ref: EvidenceBucket
